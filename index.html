@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>重合クリッカー</title>
+<meta name="claude:search" content="30秒間タップしてスチレンを重合させ、高分子鎖をどこまで伸ばせるかを競うスコアアタック型のWebゲーム。反応熱ゲージを適温に保ち、フラスコに混入する酸素の泡をタップで除去しながら、光る鎖を伸ばしていく。結果は分子量Mn・分散度Đ・ランクと称号で表示され、Xへのシェアや結果画像の保存ができる。実験室風の暗い画面のクリッカー／連打ゲーム。">
+<meta name="description" content="30秒タップしてスチレンを重合。熱と酸素を管理して、高分子をどこまで伸ばせる？ #重合クリッカー">
+<meta property="og:title" content="重合クリッカー ― 高分子、どこまで伸ばせる？">
+<meta property="og:description" content="30秒タップしてスチレンを重合。熱と酸素を管理して、Mnと分散度Đでランクを競おう #重合クリッカー">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://tikuwasaurusu.github.io/polygame/">
+<meta property="og:image" content="https://tikuwasaurusu.github.io/polygame/ogp.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="重合クリッカー ― 高分子、どこまで伸ばせる？">
+<meta name="twitter:description" content="30秒タップしてスチレンを重合。熱と酸素を管理して、Mnと分散度Đでランクを競おう #重合クリッカー">
+<meta name="twitter:image" content="https://tikuwasaurusu.github.io/polygame/ogp.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 夜の実験室で、手元のフラスコだけが光る。テンポよく、少し緊張感
+   IDEA: 丸底フラスコの中で高分子鎖が1タップごとに伸びる。熱ゲージは温度計
+   PICTURE: 画面の主役はフラスコと光る鎖（プレイ画面そのものが絵）
+   COLOUR and TYPE: 元素占いと同じ紺黒 #070b17。鎖は青→桃のグラデ、熱は青・緑・赤の3色で意味を持たせる。Outfit（数字）＋Zen Kaku Gothic New
+   LAYOUT: 100dvhの1画面。上に大きな数字、次に熱ゲージ、残りすべてがタップ領域のフラスコ */
+:root{--bg:#070b17;--line:#1f2a47;--ink:#e9eefb;--mute:#8d9abb;--ok:#2fd18a;--hot:#ff3b4a;--cold:#3d7bff;--warn:#ffcf5c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Zen Kaku Gothic New",system-ui,sans-serif;overflow:hidden;
+ touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background:
+ radial-gradient(60vmax 40vmax at 80% -10%,#17235066,transparent 70%),radial-gradient(50vmax 40vmax at 0% 110%,#2a144a55,transparent 70%),
+ linear-gradient(#ffffff06 1px,transparent 1px) 0 0/28px 28px,linear-gradient(90deg,#ffffff06 1px,transparent 1px) 0 0/28px 28px}
+#app{position:relative;height:100dvh;max-width:560px;margin:0 auto;display:flex;flex-direction:column;padding:max(10px,env(safe-area-inset-top)) 14px max(10px,env(safe-area-inset-bottom))}
+.hud{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:8px}
+.hud div{background:#0d1427cc;border:1px solid var(--line);border-radius:14px;padding:6px 10px 8px;text-align:center}
+.hud small{display:block;font-size:12px;color:var(--mute);line-height:1.3}
+.hud b{display:block;font:800 clamp(24px,7.5vw,34px)/1.1 Outfit,sans-serif;font-variant-numeric:tabular-nums}
+#tm.low{color:var(--hot)}
+.gauge{margin:10px 0 6px}
+.grow{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--mute);margin-bottom:5px}
+#hs{font-weight:700}
+#cbw{font:600 14px Outfit,"Zen Kaku Gothic New",sans-serif;color:var(--ink)}
+#cbw b{font-size:18px;display:inline-block}
+#cbw b.pop{animation:pop .2s}
+@keyframes pop{50%{transform:scale(1.35)}}
+.bar{position:relative;height:18px;border-radius:9px;overflow:visible;
+ background:linear-gradient(90deg,#3d7bff 0 25%,#46507a 25% 35%,#2fd18a 35% 80%,#ffcf5c 80% 85%,#ff8a3d 85% 95%,#ff3b4a 95% 100%);box-shadow:0 0 0 1px #ffffff1a inset}
+.bar::after{content:"適温 35–80";position:absolute;left:35%;width:45%;top:0;height:100%;display:grid;place-items:center;font:700 11px "Zen Kaku Gothic New";color:#062015;opacity:.8}
+#hm{position:absolute;top:-5px;width:6px;height:28px;margin-left:-3px;border-radius:3px;background:#fff;box-shadow:0 0 10px #fff;left:35%}
+#stage{position:relative;flex:1;min-height:0;touch-action:none;cursor:pointer;border-radius:18px}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#alert{position:absolute;left:50%;top:14%;transform:translateX(-50%);padding:8px 16px;border-radius:99px;font-weight:900;font-size:17px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .2s}
+#alert.on{opacity:1}
+#alert.hot{background:#ff3b4a;color:#fff;box-shadow:0 0 30px #ff3b4a}
+#alert.o2{background:#8fe9ff;color:#04202a;box-shadow:0 0 24px #8fe9ff88}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12.5px;color:var(--mute)}
+button{font:700 16px "Zen Kaku Gothic New",sans-serif;border:0;border-radius:12px;min-height:44px;padding:0 16px;cursor:pointer;color:var(--ink);background:#18223f;touch-action:manipulation}
+button:focus-visible{outline:2px solid #9cc4ff;outline-offset:2px}
+button:active{transform:scale(.97)}
+#mute{min-height:36px;font-size:13px;padding:0 12px;flex:none}
+/* オーバーレイ */
+.ov{position:absolute;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:16px;background:#050812e6;backdrop-filter:blur(5px);overflow:auto;touch-action:pan-y}
+.ov[hidden]{display:none}
+.box{width:100%;max-width:440px;margin:auto;text-align:center}
+.box h1{font-size:clamp(34px,10vw,44px);line-height:1.1;margin:0;font-weight:900}
+.box .sub{color:var(--mute);margin:8px 0 18px}
+.how{text-align:left;background:#0d1427;border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin:0 0 16px;list-style:none;font-size:15px}
+.how li{padding:4px 0 4px 26px;position:relative}
+.how li::before{content:attr(data-n);position:absolute;left:0;top:5px;width:19px;height:19px;border-radius:50%;background:#18223f;font:700 12px/19px Outfit;text-align:center;color:#9cc4ff}
+.go{width:100%;min-height:56px;font-size:18px;color:#061024;background:linear-gradient(90deg,#8fd0ff,#ff9de2);box-shadow:0 0 28px #8fb8ff55}
+.best{margin-top:12px;font-size:14px;color:var(--mute)}
+.best b{color:var(--ink);font-family:Outfit,sans-serif}
+.pc{font-size:12.5px;color:#5d6888;margin-top:6px}
+/* 結果カード */
+.res{--rc:#8fd0ff;position:relative;border-radius:20px;padding:18px 16px 16px;border:1.5px solid color-mix(in srgb,var(--rc) 60%,transparent);
+ background:radial-gradient(120% 60% at 50% 0%,color-mix(in srgb,var(--rc) 20%,transparent),transparent 60%),linear-gradient(#0f1830,#080d1b);box-shadow:0 0 40px color-mix(in srgb,var(--rc) 25%,transparent);animation:flip .7s cubic-bezier(.2,.8,.2,1) both}
+@keyframes flip{from{transform:rotateX(70deg) scale(.9);opacity:0}to{transform:none;opacity:1}}
+.rtop{display:flex;align-items:center;gap:14px;text-align:left}
+.rank{font:800 84px/1 Outfit,sans-serif;color:#fff;text-shadow:0 0 12px var(--rc),0 0 36px var(--rc);flex:none;width:74px;text-align:center}
+.rank.S{background:linear-gradient(120deg,#ff5fa2,#ffcf5c,#5cffc8,#5cb8ff,#c77dff);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 0 12px #ffcf5c88)}
+.rttl small{color:var(--mute);font-size:12.5px}
+.rttl h2{margin:2px 0 0;font-size:19px;line-height:1.35}
+#thumb{display:block;width:100%;height:200px;margin:10px 0 4px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stats div{background:#ffffff08;border-radius:12px;padding:8px 10px;text-align:left;font-size:12px;color:var(--mute)}
+.stats b{display:block;font:800 24px/1.2 Outfit,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+.stats .big{grid-column:1/-1}
+.stats .big b{font-size:32px}
+.nb{display:inline-block;margin-left:6px;font:700 12px "Zen Kaku Gothic New";color:#061024;background:var(--warn);padding:1px 8px;border-radius:99px;vertical-align:4px}
+.tip{margin:10px 0 0;text-align:left;font-size:13.5px;line-height:1.6;background:#ffffff08;border-radius:12px;padding:10px 12px}
+.tip b{display:block;color:var(--rc);font-size:12px}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.acts a,.acts button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;border-radius:12px;text-decoration:none;font-weight:700}
+.xbtn{background:#fff;color:#000}
+.again{grid-column:1/-1;color:#061024;background:linear-gradient(90deg,#8fd0ff,#ff9de2)}
+.res .acts{pointer-events:none;opacity:.4;transition:opacity .3s}
+.res.ready .acts{pointer-events:auto;opacity:1}
+#imgov img{width:100%;border-radius:14px;display:block}
+#imgov p{font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+ <header class="hud">
+  <div><small>残り</small><b id="tm">30.0</b></div>
+  <div><small>分子量 Mn</small><b id="mn">0</b></div>
+  <div><small>分散度 Đ</small><b id="dd">1.40</b></div>
+ </header>
+ <div class="gauge" aria-label="反応熱">
+  <div class="grow"><span>反応熱 <span id="hs">適温</span></span><span id="cbw">コンボ <b id="cb">0</b></span></div>
+  <div class="bar"><i id="hm"></i></div>
+ </div>
+ <div id="stage" aria-label="フラスコ。タップで重合"><canvas id="cv"></canvas><div id="alert"></div></div>
+ <div class="foot"><span>タップで重合 ・ O₂の泡はタップで除去</span><button id="mute" aria-pressed="false">音 OFF</button></div>
+
+ <div class="ov" id="start">
+  <div class="box">
+   <h1>重合クリッカー</h1>
+   <p class="sub">高分子、どこまで伸ばせる？</p>
+   <ol class="how">
+    <li data-n="1">30秒間フラスコをタップして、スチレンを重合させる</li>
+    <li data-n="2">熱ゲージを<b style="color:var(--ok)">適温（緑）</b>に保つ。上げすぎると暴走して止まる</li>
+    <li data-n="3">O₂の泡が出たらタップで除去。放置すると鎖が伸びにくい</li>
+   </ol>
+   <button class="go" id="startBtn">AIBN（開始剤）を入れて開始</button>
+   <p class="best" id="bestLine">自己ベスト：まだ記録なし</p>
+   <p class="pc">PCはスペースキーでもタップできます</p>
+  </div>
+ </div>
+
+ <div class="ov" id="result" hidden><div class="box" id="resBox"></div></div>
+ <div class="ov" id="imgov" hidden><div class="box"><div id="imgWrap"></div><p>保存されない場合は、画像を長押し（右クリック）して保存してください</p><button id="imgClose">閉じる</button></div></div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const DUR=30, MW=104;
+const C={base:4.2,zoneMul:1.5,coldMul:0.7,comboMax:1.25,comboStep:0.05,heatTap:2.2,cool:8.0,heat0:35,zLo:35,zHi:80,cold:25,hot:85,run:95,lock:1.5,runD:0.04,runHeat:60,D0:1.40,Dmin:1.04,Dmax:3,
+ dZone:-0.003,dCold:0.001,dHot:0.004,o2Mul:0.5,o2D:0.008,cbFast:0.45,cbReset:0.8};
+const RANKS={S:{t:"狭分散ポリスチレン ― リビング重合職人",c:"#ffcf5c"},A:{t:"高分子量ポリスチレン",c:"#ff8fe0"},B:{t:"そこそこ伸びたポリスチレン",c:"#8fd0ff"},C:{t:"短めのポリスチレン",c:"#7ee0a8"},D:{t:"オリゴマー止まり",c:"#9aa5b8"}};
+const ORDER="DCBAS";
+function rankOf(mn,d){if(mn>=100000&&d<=1.12)return"S";if(mn>=80000&&d<=1.20)return"A";if(mn>=55000)return"B";if(mn>=30000)return"C";return"D"}
+const LS={get(k,d){try{const v=localStorage.getItem("jugo."+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem("jugo."+k,JSON.stringify(v))}catch(e){}}};
+const fmt=n=>Math.round(n).toLocaleString("en-US");
+const reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;
+
+// ---------- 状態 ----------
+let G=null;
+function newGame(){
+ const ev=[[7,10],[15,18],[23,26]].map(([a,b],i)=>({t:a+Math.random()*(b-a),n:i===2?3:2,done:false}));
+ return {run:false,over:false,t:0,dp:0,heat:C.heat0,D:C.D0,combo:0,maxCombo:0,last:-9,lockUntil:-1,events:ev,bubbles:[],o2time:0,runaways:0,taps:0,
+  nodes:[{x:.5,y:.66}],ang:Math.random()*6.28,fx:[],rings:[]};
+}
+G=newGame();
+
+// ---------- 音（初期OFF） ----------
+let ac=null,soundOn=false;
+function tone(type,f1,f2,dur,vol){if(!soundOn||!ac)return;try{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+dur);
+ g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur)}catch(e){}}
+$("mute").addEventListener("click",()=>{soundOn=!soundOn;if(soundOn&&!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){soundOn=false}}
+ if(ac&&ac.state==="suspended")ac.resume();$("mute").textContent=soundOn?"音 ON":"音 OFF";$("mute").setAttribute("aria-pressed",soundOn)});
+
+// ---------- 描画まわり ----------
+const stage=$("stage"),cv=$("cv"),ctx=cv.getContext("2d"),chainCv=document.createElement("canvas"),cctx=chainCv.getContext("2d");
+let W=0,H=0,S=0,OX=0,OY=0,DPR=1;
+const BULB={x:.5,y:.64,r:.34},NECK={l:.43,r:.57,top:.06},CHAIN_R=.29,STEP=.021;
+const P=(x,y)=>[OX+x*S,OY+y*S];
+const hue=i=>190+Math.min(i,700)/700*140;
+function resize(){
+ W=stage.clientWidth;H=stage.clientHeight;DPR=Math.min(2,window.devicePixelRatio||1);
+ for(const c of [cv,chainCv]){c.width=Math.round(W*DPR);c.height=Math.round(H*DPR)}
+ ctx.setTransform(DPR,0,0,DPR,0,0);cctx.setTransform(DPR,0,0,DPR,0,0);
+ S=Math.min(W,H*1.02);OX=(W-S)/2;OY=(H-S)/2+S*.01;
+ cctx.clearRect(0,0,W,H);for(let i=1;i<G.nodes.length;i++)seg(cctx,G.nodes,i,P,Math.max(1.6,S*.0065));
+}
+function seg(c,nodes,i,map,lw){
+ const a=nodes[i-1],b=nodes[i],[x1,y1]=map(a.x,a.y),[x2,y2]=map(b.x,b.y),h=hue(i);
+ c.strokeStyle=`hsl(${h} 95% 66%)`;c.lineWidth=lw;c.lineCap="round";c.shadowColor=`hsl(${h} 100% 60%)`;c.shadowBlur=lw*3;
+ c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();c.shadowBlur=0;
+}
+function flaskPath(c,map,s){
+ const dx=NECK.r-BULB.x,dy=Math.sqrt(BULB.r**2-dx**2),yj=BULB.y-dy,aL=Math.atan2(-dy,-dx),aR=Math.atan2(-dy,dx);
+ const [lx,ty]=map(NECK.l,NECK.top),[,jy]=map(NECK.l,yj),[cx,cy]=map(BULB.x,BULB.y),[rx]=map(NECK.r,0);
+ c.beginPath();c.moveTo(lx-s*.025,ty);c.lineTo(lx,ty+s*.02);c.lineTo(lx,jy);c.arc(cx,cy,BULB.r*s,aL,aR,true);c.lineTo(rx,ty+s*.02);c.lineTo(rx+s*.025,ty);
+}
+function heatHue(h){return h<57?220-h/57*70:Math.max(0,150-(h-57)/38*150)}
+function drawFlask(c,map,s,heat,t){
+ const [cx,cy]=map(BULB.x,BULB.y),r=BULB.r*s;
+ c.save();c.beginPath();c.arc(cx,cy,r-1,0,7);c.clip();
+ const ly=cy-r*.45,hh=heatHue(heat),g=c.createLinearGradient(0,ly,0,cy+r);
+ g.addColorStop(0,`hsla(${hh} 90% 55% / .22)`);g.addColorStop(1,`hsla(${hh} 90% 45% / .10)`);c.fillStyle=g;
+ c.beginPath();c.moveTo(cx-r,ly);for(let x=0;x<=20;x++){c.lineTo(cx-r+x/20*2*r,ly+Math.sin(t*2+x*.8)*r*.012)}c.lineTo(cx+r,cy+r);c.lineTo(cx-r,cy+r);c.fill();
+ c.restore();
+ flaskPath(c,map,s);c.strokeStyle="#ffffff55";c.lineWidth=Math.max(2,s*.006);c.lineJoin="round";c.stroke();
+ c.beginPath();c.arc(cx-r*.45,cy-r*.35,r*.55,3.6,4.3);c.strokeStyle="#ffffff22";c.lineWidth=Math.max(3,s*.012);c.lineCap="round";c.stroke();
+}
+
+function addNode(){
+ const n=G.nodes,last=n[n.length-1];let a=G.ang+(Math.random()-.5)*1.3,x=last.x+Math.cos(a)*STEP,y=last.y+Math.sin(a)*STEP;
+ if(Math.hypot(x-BULB.x,y-BULB.y)>CHAIN_R){a=Math.atan2(BULB.y-last.y,BULB.x-last.x)+(Math.random()-.5)*1.6;x=last.x+Math.cos(a)*STEP;y=last.y+Math.sin(a)*STEP}
+ G.ang=a;n.push({x,y});seg(cctx,n,n.length-1,P,Math.max(1.6,S*.0065));
+}
+
+// ---------- 入力 ----------
+function now(){return G.t}
+function hitBubble(px,py){
+ for(let i=G.bubbles.length-1;i>=0;i--){const b=G.bubbles[i],[x,y]=P(b.x,b.y),r=Math.max(24,b.r*S)*1.35;
+  if((px-x)**2+(py-y)**2<=r*r){G.bubbles.splice(i,1);G.rings.push({x:b.x,y:b.y,life:1,c:"#8fe9ff"});tone("sine",700,1500,.12,.08);
+   if(!G.bubbles.length)flash("O₂除去！","o2",700);return true}}
+ return false;
+}
+function tap(){
+ if(!G.run)return;
+ const t=now();
+ if(t<G.lockUntil){return}
+ G.heat+=C.heatTap;
+ if(G.heat>=C.run){runaway();return}
+ const zone=G.heat>=C.zLo&&G.heat<=C.zHi,gap=t-G.last;
+ if(gap>C.cbReset)G.combo=0;
+ if(zone&&(gap<=C.cbFast||G.combo===0)){G.combo++;const b=$("cb");b.classList.remove("pop");void b.offsetWidth;b.classList.add("pop")}
+ G.maxCombo=Math.max(G.maxCombo,G.combo);
+ const o2=G.bubbles.length>0;
+ const mul=zone?C.zoneMul:G.heat<C.cold?C.coldMul:1;
+ const gain=(C.base*mul+Math.min(G.combo*C.comboStep,C.comboMax))*(.85+Math.random()*.3)*(o2?C.o2Mul:1);
+ G.dp+=gain;G.taps++;G.last=t;
+ if(zone)G.D=Math.max(C.Dmin,G.D+C.dZone);else if(G.heat<C.cold)G.D+=C.dCold;else if(G.heat>C.hot)G.D+=C.dHot;
+ G.D=Math.min(C.Dmax,G.D);
+ addNode();
+ const e=G.nodes[G.nodes.length-1];G.fx.push({x:e.x,y:e.y,txt:"+"+gain.toFixed(1),life:1,c:o2?"#8fe9ff":zone?"#7dffb8":"#c9d3ee"});
+ tone("square",220+G.heat*5,180+G.heat*4,.05,.03);
+}
+function runaway(){
+ G.lockUntil=G.t+C.lock;G.D=Math.min(C.Dmax,G.D+C.runD);G.combo=0;G.heat=C.runHeat;G.runaways++;
+ flash("熱暴走！ 冷却中…","hot",C.lock*1000);tone("sawtooth",120,60,.45,.08);
+ try{navigator.vibrate&&navigator.vibrate(180)}catch(e){}
+}
+let alertT;function flash(txt,cls,ms){const a=$("alert");a.textContent=txt;a.className="on "+cls;clearTimeout(alertT);alertT=setTimeout(()=>a.className="",ms)}
+
+stage.addEventListener("pointerdown",e=>{
+ e.preventDefault();if(!G.run)return;
+ const r=stage.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
+ if(hitBubble(px,py))return;tap();
+ G.rings.push({x:(px-OX)/S,y:(py-OY)/S,life:.6,c:"#ffffff"});
+});
+document.addEventListener("contextmenu",e=>e.preventDefault());
+document.addEventListener("dblclick",e=>e.preventDefault());
+document.addEventListener("keydown",e=>{
+ if(e.code!=="Space"&&e.key!==" ")return;
+ if(!$("start").hidden){if(!e.repeat){e.preventDefault();start()}return}
+ if(G.run){e.preventDefault();if(!e.repeat)tap()}
+});
+
+// ---------- 進行 ----------
+function start(){
+ G=newGame();G.run=true;$("start").hidden=true;$("result").hidden=true;resize();
+ flash("AIBN分解 → ラジカル発生！","o2",900);tone("sine",300,900,.25,.06);
+}
+$("startBtn").addEventListener("click",start);
+
+function spawnO2(n){
+ for(let i=0;i<n;i++){const a=Math.random()*6.28,d=Math.sqrt(Math.random())*.22;
+  G.bubbles.push({x:BULB.x+Math.cos(a)*d,y:BULB.y+.04+Math.sin(a)*d,r:.045+Math.random()*.015,vx:(Math.random()-.5)*.03,vy:-.02-Math.random()*.02,ph:Math.random()*6})}
+ flash("O₂が混入！ 泡をタップ","o2",1400);tone("triangle",500,300,.2,.05);
+}
+function update(dt){
+ if(G.run){
+  G.t+=dt;G.heat=Math.max(0,G.heat-C.cool*dt);
+  for(const ev of G.events)if(!ev.done&&G.t>=ev.t){ev.done=true;spawnO2(ev.n)}
+  if(G.bubbles.length){G.D=Math.min(C.Dmax,G.D+C.o2D*dt);G.o2time+=dt}
+  if(G.t>=DUR){G.t=DUR;finish()}
+ }
+ for(const b of G.bubbles){b.ph+=dt*3;b.x+=(b.vx+Math.sin(b.ph)*.02)*dt;b.y+=b.vy*dt;
+  const dx=b.x-BULB.x,dy=b.y-BULB.y,d=Math.hypot(dx,dy),lim=BULB.r-b.r-.02;
+  if(d>lim){b.x=BULB.x+dx/d*lim;b.y=BULB.y+dy/d*lim;b.vy=Math.abs(b.vy)*.6+.01;b.vx=-b.vx}
+  if(b.y<BULB.y-.12){b.vy=Math.abs(b.vy)}if(b.y>BULB.y+.2)b.vy=-Math.abs(b.vy)}
+ for(const f of G.fx){f.life-=dt*1.6;f.y-=dt*.06}G.fx=G.fx.filter(f=>f.life>0);
+ for(const r of G.rings)r.life-=dt*2;G.rings=G.rings.filter(r=>r.life>0);
+}
+function render(ts){
+ const t=ts/1000;ctx.clearRect(0,0,W,H);
+ drawFlask(ctx,P,S,G.heat,t);
+ ctx.drawImage(chainCv,0,0,W,H);
+ const e=G.nodes[G.nodes.length-1],[ex,ey]=P(e.x,e.y),pr=S*.018*(1+.25*Math.sin(t*8)),h=hue(G.nodes.length);
+ const rg=ctx.createRadialGradient(ex,ey,0,ex,ey,pr*3);rg.addColorStop(0,"#fff");rg.addColorStop(.25,`hsl(${h} 100% 75%)`);rg.addColorStop(1,`hsla(${h} 100% 60% / 0)`);
+ ctx.fillStyle=rg;ctx.beginPath();ctx.arc(ex,ey,pr*3,0,7);ctx.fill();
+ for(const b of G.bubbles){const [x,y]=P(b.x,b.y),r=Math.max(20,b.r*S);
+  const g=ctx.createRadialGradient(x-r*.3,y-r*.3,r*.1,x,y,r);g.addColorStop(0,"#ffffffcc");g.addColorStop(.35,"#8fe9ff55");g.addColorStop(1,"#8fe9ff22");
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.strokeStyle="#bff4ff";ctx.lineWidth=2;ctx.stroke();
+  ctx.fillStyle="#04202a";ctx.textBaseline="middle";ctx.textAlign="right";ctx.font=`800 ${Math.round(r*.7)}px Outfit,sans-serif`;ctx.fillText("O",x+r*.12,y);
+  ctx.textAlign="left";ctx.font=`800 ${Math.round(r*.42)}px Outfit,sans-serif`;ctx.fillText("2",x+r*.14,y+r*.22);ctx.textBaseline="alphabetic"}
+ for(const r of G.rings){const [x,y]=P(r.x,r.y);ctx.strokeStyle=r.c;ctx.globalAlpha=Math.max(0,r.life);ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,S*.03+(1-r.life)*S*.08,0,7);ctx.stroke()}
+ ctx.globalAlpha=1;
+ for(const f of G.fx){const [x,y]=P(f.x,f.y);ctx.globalAlpha=Math.max(0,f.life);ctx.fillStyle=f.c;ctx.font=`700 ${Math.round(Math.max(13,S*.04))}px Outfit,sans-serif`;ctx.textAlign="center";ctx.fillText(f.txt,x,y-S*.04)}
+ ctx.globalAlpha=1;
+ if(G.run&&G.t<G.lockUntil){ctx.fillStyle=`rgba(255,40,60,${.12+.08*Math.sin(t*20)})`;ctx.fillRect(0,0,W,H)}
+ // HUD
+ const left=Math.max(0,DUR-G.t);$("tm").textContent=left.toFixed(1);$("tm").classList.toggle("low",G.run&&left<=5);
+ $("mn").textContent=fmt(Math.round(G.dp)*MW);$("dd").textContent=G.D.toFixed(2);$("cb").textContent=G.combo;
+ $("hm").style.left=Math.min(100,G.heat)+"%";
+ const hs=$("hs");
+ if(G.run&&G.t<G.lockUntil){hs.textContent="冷却中";hs.style.color="var(--hot)"}
+ else if(G.heat>=C.hot){hs.textContent="危険：分布が広がる";hs.style.color="var(--hot)"}
+ else if(G.heat>C.zHi){hs.textContent="やや高い";hs.style.color="var(--warn)"}
+ else if(G.heat>=C.zLo){hs.textContent="適温";hs.style.color="var(--ok)"}
+ else if(G.heat<C.cold){hs.textContent="低温：反応が鈍い";hs.style.color="#7fa6ff"}
+ else{hs.textContent="やや低い";hs.style.color="var(--mute)"}
+}
+let prev=performance.now();
+function loop(ts){const dt=Math.min(.05,(ts-prev)/1000);prev=ts;update(dt);render(ts);requestAnimationFrame(loop)}
+new ResizeObserver(resize).observe(stage);resize();requestAnimationFrame(loop);
+
+// ---------- 結果 ----------
+function pageURL(){return location.href.split("#")[0].split("?")[0]}
+function tipFor(r){
+ if(r.d<=1.10)return["化学メモ","現実のラジカル重合でĐ 1.1以下は、RAFTやATRPといったリビング重合の職人芸。ゲームでは適温管理で狭分散を狙えるようにデフォルメしています"];
+ if(r.o2>=5)return["化学メモ","酸素はラジカルと反応して成長を止めてしまう重合禁止剤。実際の実験では窒素置換や凍結脱気で酸素を追い出します"];
+ if(r.run>=2)return["化学メモ","重合は発熱反応。熱がこもると反応がさらに加速する「暴走」は、工業プラントでも本気で警戒される現象です"];
+ if(r.d>=1.4)return["化学メモ","Đ（分散度）＝Mw／Mn。1に近いほど鎖の長さがそろっている。普通のラジカル重合では1.5前後が一般的"];
+ return["化学メモ","AIBNは加熱すると窒素を放って分解し、2つのラジカルを生む開始剤。ポリスチレンは発泡スチロールやCDケースの材料です"];
+}
+function shareText(r){return `重合クリッカーで Mn ${fmt(r.mn)}／Đ ${r.d.toFixed(2)}／${r.rank}ランクを出した。高分子、どこまで伸ばせる？ #重合クリッカー`}
+let lastRes=null;
+function finish(){
+ G.run=false;G.over=true;G.bubbles=[];G.lockUntil=-1;
+ const dp=Math.round(G.dp),mn=dp*MW,d=Math.round(G.D*100)/100,rank=rankOf(mn,d);
+ const r={dp,mn,d,rank,combo:G.maxCombo,run:G.runaways,o2:G.o2time,nodes:G.nodes.slice()};lastRes=r;
+ const best=LS.get("best",null);
+ const isBest=!best||ORDER.indexOf(rank)>ORDER.indexOf(best.rank)||(rank===best.rank&&mn>best.mn);
+ if(isBest)LS.set("best",{mn,d,rank,dp});
+ const R=RANKS[rank],[tt,tx]=tipFor(r),url=`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText(r))}&url=${encodeURIComponent(pageURL())}`;
+ $("resBox").innerHTML=`<div class="res" style="--rc:${R.c}">
+  <div class="rtop"><div class="rank ${rank}">${rank}</div><div class="rttl"><small>称号</small><h2>${R.t}</h2></div></div>
+  <canvas id="thumb"></canvas>
+  <div class="stats">
+   <div class="big">数平均分子量 Mn<b>${fmt(mn)}${isBest?'<span class="nb">自己ベスト</span>':""}</b></div>
+   <div>重合度 DP<b>${fmt(dp)}</b></div><div>分散度 Đ<b>${d.toFixed(2)}</b></div>
+   <div>最大コンボ<b>${r.combo}</b></div><div>熱暴走<b>${r.run}回</b></div>
+  </div>
+  <p class="tip"><b>${tt}</b>${tx}</p>
+  <div class="acts">
+   <a class="xbtn" href="${url}" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.9 2H22l-6.8 7.8L23 22h-6.2l-4.8-6.3L6.4 22H3.3l7.3-8.3L1 2h6.3l4.4 5.8zm-1.1 18h1.7L6.3 3.9H4.5z"/></svg>Xにポスト</a>
+   <button id="imgBtn">画像を保存</button>
+   <button class="again" id="againBtn">もう一回</button>
+  </div></div>`;
+ $("result").hidden=false;$("result").scrollTop=0;
+ const th=$("thumb"),tw=th.clientWidth,thh=th.clientHeight;th.width=tw*DPR;th.height=thh*DPR;const tc=th.getContext("2d");tc.setTransform(DPR,0,0,DPR,0,0);
+ drawChainPic(tc,tw,thh,r.nodes,G.heat);
+ setTimeout(()=>{const el=document.querySelector(".res");el&&el.classList.add("ready")},reduce?0:900);
+ $("againBtn").onclick=start;$("imgBtn").onclick=()=>saveImage(r);
+ showBest();tone("sine",500,1000,.3,.06);
+}
+function drawChainPic(c,w,h,nodes,heat){
+ const s=Math.min(w,h*1.02),ox=(w-s)/2,oy=(h-s)/2,map=(x,y)=>[ox+x*s,oy+y*s];
+ drawFlask(c,map,s,heat,0);const lw=Math.max(1.2,s*.0065);for(let i=1;i<nodes.length;i++)seg(c,nodes,i,map,lw);
+ const e=nodes[nodes.length-1],[ex,ey]=map(e.x,e.y);c.fillStyle="#fff";c.shadowColor=`hsl(${hue(nodes.length)} 100% 70%)`;c.shadowBlur=s*.04;c.beginPath();c.arc(ex,ey,s*.012,0,7);c.fill();c.shadowBlur=0;
+}
+function showBest(){const b=LS.get("best",null);$("bestLine").innerHTML=b?`自己ベスト：<b>${b.rank}</b>ランク ・ Mn <b>${fmt(b.mn)}</b> ・ Đ <b>${b.d.toFixed(2)}</b>`:"自己ベスト：まだ記録なし"}
+showBest();
+
+// ---------- 画像化 ----------
+function rr(c,x,y,w,h,r){c.beginPath();c.roundRect?c.roundRect(x,y,w,h,r):c.rect(x,y,w,h)}
+async function saveImage(r){
+ try{await document.fonts.ready}catch(e){}
+ const w=1080,h=1350,cv2=document.createElement("canvas");cv2.width=w;cv2.height=h;const g=cv2.getContext("2d"),R=RANKS[r.rank];
+ const JP='"Zen Kaku Gothic New",sans-serif',EN='Outfit,sans-serif';
+ g.fillStyle="#070b17";g.fillRect(0,0,w,h);
+ const bg=g.createRadialGradient(w/2,420,50,w/2,420,700);bg.addColorStop(0,R.c+"33");bg.addColorStop(1,"#070b1700");g.fillStyle=bg;g.fillRect(0,0,w,h);
+ g.strokeStyle="#ffffff0a";for(let i=0;i<w;i+=40){g.beginPath();g.moveTo(i,0);g.lineTo(i,h);g.stroke()}for(let i=0;i<h;i+=40){g.beginPath();g.moveTo(0,i);g.lineTo(w,i);g.stroke()}
+ g.strokeStyle=R.c;g.lineWidth=5;rr(g,40,40,w-80,h-80,40);g.stroke();
+ g.fillStyle="#e9eefb";g.font=`900 54px ${JP}`;g.textAlign="left";g.fillText("重合クリッカー",90,135);
+ g.fillStyle="#8d9abb";g.font=`400 28px ${JP}`;g.fillText("高分子、どこまで伸ばせる？",90,180);
+ g.textAlign="right";g.font=`800 170px ${EN}`;g.fillStyle="#fff";g.shadowColor=R.c;for(const b of [50,20]){g.shadowBlur=b;g.fillText(r.rank,w-90,210)}g.shadowBlur=0;
+ g.save();g.translate(140,215);drawChainPic(g,800,620,r.nodes,57);g.restore();
+ g.textAlign="center";g.fillStyle=R.c;g.font=`700 30px ${JP}`;g.fillText("称号",w/2,880);
+ g.fillStyle="#fff";g.font=`900 44px ${JP}`;g.fillText(R.t,w/2,935);
+ const cells=[["数平均分子量 Mn",fmt(r.mn)],["分散度 Đ",r.d.toFixed(2)],["重合度 DP",fmt(r.dp)],["最大コンボ",String(r.combo)]];
+ cells.forEach(([k,v],i)=>{const x=90+(i%2)*460,y=985+Math.floor(i/2)*135;g.fillStyle="#ffffff0d";rr(g,x,y,440,115,22);g.fill();
+  g.textAlign="left";g.fillStyle="#8d9abb";g.font=`400 24px ${JP}`;g.fillText(k,x+26,y+40);g.fillStyle="#fff";g.font=`800 50px ${EN}`;g.fillText(v,x+26,y+96)});
+ g.fillStyle="#8d9abb";g.font=`600 28px ${EN},${JP}`;g.textAlign="left";g.fillText("#重合クリッカー",90,h-75);
+ const d=new Date();g.textAlign="right";g.fillText(`${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,"0")}.${String(d.getDate()).padStart(2,"0")}`,w-90,h-75);
+ const data=cv2.toDataURL("image/png");
+ try{const a=document.createElement("a");a.href=data;a.download=`jugo-${r.rank}-${r.mn}.png`;document.body.appendChild(a);a.click();a.remove()}catch(e){}
+ $("imgWrap").innerHTML=`<img src="${data}" alt="結果カード画像">`;$("imgov").hidden=false;
+}
+$("imgClose").addEventListener("click",()=>$("imgov").hidden=true);
+}
+</script>
+</body>
+</html>
